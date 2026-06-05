@@ -14,15 +14,17 @@ namespace YoutubeUploadSelenium
         public static async Task<string> UploadAsync(
             this IWebDriver webDriver,
             IVideoUpload videoUpload,
+            string uploadUrl = "https://www.youtube.com/upload",
             CancellationToken cancellationToken = default
             )
         {
             if (videoUpload is null) throw new ArgumentNullException(nameof(videoUpload));
+            if (string.IsNullOrWhiteSpace(uploadUrl)) throw new ArgumentNullException(nameof(uploadUrl));
 
             var waiter = new WaitHelper(webDriver, cancellationToken);//throw if webDriver null
             waiter.Do(() => webDriver.Check());
 
-            webDriver.Navigate().GoToUrl("https://www.youtube.com/upload");
+            webDriver.Navigate().GoToUrl(uploadUrl);
 
             videoUpload.VideoUploadHandle.WriteLog($"Upload {videoUpload.VideoUploadData.VideoPath}");
             await waiter
