@@ -1,0 +1,11 @@
+<Project>
+  <!--
+    YoutubeUploadSelenium là git clone độc lập, dùng chung cho nhiều project.
+    File này nằm gần csproj hơn Directory.Packages.props ở repo root nên MSBuild chỉ nạp file này
+    (cơ chế "nearest wins"), qua đó CHẶN không cho clone kế thừa Central Package Management của repo cha.
+    => Clone tự ghim version trực tiếp trên PackageReference như bình thường.
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>
