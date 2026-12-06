@@ -25,6 +25,25 @@ namespace YoutubeUploadSelenium
             CancellationToken cancellationToken = default
             )
         {
+            //stop the background progress polling if upload fails midway (otherwise it keeps polling a dead page)
+            using var progressCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            try
+            {
+                return await UploadCoreAsync(webDriver, videoUpload, progressCts.Token, cancellationToken);
+            }
+            finally
+            {
+                progressCts.Cancel();
+            }
+        }
+
+        private static async Task<string> UploadCoreAsync(
+            WebDriver webDriver,
+            IVideoUpload videoUpload,
+            CancellationToken progressToken,
+            CancellationToken cancellationToken
+            )
+        {
             if (videoUpload is null) throw new ArgumentNullException(nameof(videoUpload));
 
             if (videoUpload.VideoUploadData.Title?.Length > 100) throw new Exception("Tiêu đề dài hơn 100 ký tự");//validate before starting upload
@@ -44,7 +63,9 @@ namespace YoutubeUploadSelenium
                 .FirstAsync()
                 .SendKeysAsync(videoUpload.VideoUploadData.VideoPath);
 
-            Task task_waitUploadDone = webDriver.ReadProgressAsync(videoUpload.VideoUploadHandle, cancellationToken);
+            Task task_waitUploadDone = webDriver.ReadProgressAsync(videoUpload.VideoUploadHandle, progressToken);
+            //observe the exception when upload fails before reaching "await task_waitUploadDone"
+            _ = task_waitUploadDone.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
 
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -246,8 +267,10 @@ namespace YoutubeUploadSelenium
                     .StartAsync()
                     .FirstAsync();
             string UrlResult = ele_.Text;
+            DateTime urlDeadline = DateTime.UtcNow.AddSeconds(60);
             while (string.IsNullOrWhiteSpace(UrlResult))
             {
+                if (DateTime.UtcNow > urlDeadline) throw new TimeoutException("Video url text is empty after 60s");
                 await Task.Delay(500, cancellationToken);
                 ele_ = await waiter
                     .WaitUntilElements(".video-url-fadeable")
