@@ -27,6 +27,8 @@ namespace YoutubeUploadSelenium
         {
             if (videoUpload is null) throw new ArgumentNullException(nameof(videoUpload));
 
+            if (videoUpload.VideoUploadData.Title?.Length > 100) throw new Exception("Tiêu đề dài hơn 100 ký tự");//validate before starting upload
+
             var waiter = new WaitHelper(webDriver, cancellationToken);//throw if webDriver null
             waiter.Do(() => webDriver.Check());
 
@@ -222,7 +224,6 @@ namespace YoutubeUploadSelenium
 
             if (!string.IsNullOrEmpty(videoUpload.VideoUploadData.Title))
             {
-                if (videoUpload.VideoUploadData.Title.Length > 100) throw new Exception("Tiêu đề dài hơn 100 ký tự");
                 videoUpload.VideoUploadHandle.WriteLog($"Set title {videoUpload.VideoUploadData.Title}");
                 var ele = await waiter
                     .WaitUntilElements("ytcp-social-suggestions-textbox[id='title-textarea'] :is(ytcp-social-suggestion-input,ytcp-mention-input)[id='input'] div#textbox")
@@ -372,7 +373,7 @@ namespace YoutubeUploadSelenium
             IVideoUploadHandle videoUploadHandle,
             CancellationToken cancellationToken = default)
         {
-            Regex regex_num = new Regex("\\d+");
+            Regex regex_num = new Regex("[0-9]+");
 
             var waiter = new WaitHelper(webDriver, cancellationToken);
             waiter.Do(() => webDriver.Check());
@@ -388,9 +389,9 @@ namespace YoutubeUploadSelenium
                 {
                     videoUploadHandle?.WriteLog($"Upload: {progress}");
                     Match match = regex_num.Match(progress);
-                    if (match.Success)
+                    if (match.Success && int.TryParse(match.Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int percent))
                     {
-                        videoUploadHandle?.UploadProgressCallback(int.Parse(match.Value));
+                        videoUploadHandle?.UploadProgressCallback(percent);
                     }
                 }
                 webDriver.Check();
@@ -407,7 +408,10 @@ namespace YoutubeUploadSelenium
 
             eles = webDriver.FindElements("ytcp-uploads-dialog[has-error]");
             if (eles.Count > 0)
-                throw new Exception($"{webDriver.FindElements("ytcp-uploads-dialog[has-error] .error-short").FirstOrDefault()?.Text}");
+                {
+                string? error = webDriver.FindElements("ytcp-uploads-dialog[has-error] .error-short").FirstOrDefault()?.Text;
+                throw new Exception(string.IsNullOrWhiteSpace(error) ? "YouTube upload dialog reported an error" : error);
+            }
         }
 
         static readonly AsyncLock _lock_clipboard = new AsyncLock();
